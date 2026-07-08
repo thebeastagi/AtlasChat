@@ -43,6 +43,28 @@ LibreChat is an excellent Node.js + MongoDB application, but it assumes a long-r
 
 The Worker injects the origin Bearer key (never exposed to the browser), floors `max_tokens` for the Think model, enforces a per-IP rate limit to protect the single serialized A100, and streams the SSE straight through. Full detail in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 
+## Akash Deployment / Hosting
+
+> **Status: planned — pending pilot funding.** Scaffolding + runbook only; nothing is deployed and no funds are spent yet.
+
+If AtlasChat is a front-end for "the people's model," the backend should live somewhere that matches the ethos. The plan is to serve the ATLAS engine from a **decentralised, crypto-settled GPU network** rather than a hyperscaler. After a web-verified evaluation of 11 decentralised GPU networks, **[Akash Network](https://akash.network/)** was chosen as the #1 host: it's the only one that runs our **exact Rust/CUDA container with an exposed port** (via an SDL manifest), serves persistent LLM endpoints today, has **A100-80GB / H100** capacity, and settles **on-chain in AKT or USDC with no KYC**.
+
+**What gets deployed:** the **W4-quantised OLMo-3-32B-Think** ATLAS engine (our own serving binary) as a Docker image on a single **A100-80GB** Akash provider, exposing the OpenAI-compatible port — with persistent storage for the ~20–24 GB W4 weights.
+
+**Architecture (backend repointed, front-end unchanged):**
+
+```
+  Browser ──► Cloudflare Worker (AtlasChat BFF) ──► Akash lease
+              SSE passthrough + Bearer inject      ATLAS engine · olmo3-32b (W4)
+              + per-IP rate-limit                  A100-80GB · on-chain settled
+```
+
+The Worker keeps the Bearer server-side and just points `ATLAS_BASE_URL` at the Akash lease — **no engine change needed**.
+
+**Cost (indicative, re-verify live):** A100-80GB ~$0.77–1.10/hr → **~$555–800/mo**; H100 ~$1.45/hr → **~$1,050/mo**. Pilot budget **~$1,000–1,500** in USDC escrow for one month + buffer. A **Fetch.ai Questbook grant** is being pursued in parallel to offset pilot compute.
+
+The reviewable SDL manifest and full deploy runbook (install CLI → fund escrow → `tx deployment create` → lease → `send-manifest` → verify endpoint → benchmark vs baseline) live in [`deploy/akash/`](./deploy/akash/). Everything there uses **env-var placeholders only — no committed secrets, registry creds, or wallet keys**. A real `akash tx` waits on The Beast's funding + go-live gate.
+
 ## Run it locally against ATLAS
 
 Prereqs: Node 20+, an ATLAS endpoint you can reach (a local `atlas api serve`, an SSH port-forward to the A100 on `:8080`, or the fleet tunnel).

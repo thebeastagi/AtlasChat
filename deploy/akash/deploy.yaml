@@ -1,0 +1,106 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# AtlasChat / ATLAS inference backend — Akash Network SDL (Stack Definition)
+#
+# Serves the W4-quantised OLMo-3-32B-Think ATLAS engine (our own Rust/CUDA
+# serving binary) as a persistent, OpenAI-compatible HTTP endpoint on a single
+# NVIDIA A100-80GB provider, settled on-chain (AKT or USDC) with no KYC.
+#
+# STATUS: scaffolding / review only. This file does NOT deploy anything by
+# itself. A real `akash tx deployment create` costs money and is gated on Robin
+# funding a pilot wallet — see deploy/akash/README.md.
+#
+# GUARDRAILS:
+#   * No secrets in this file. `ATLAS_API_KEY` is a PLACEHOLDER; Akash manifests
+#     are visible to the leased provider, so inject a dedicated, rotatable key
+#     at deploy time — never a shared/production Bearer. (see README §Secrets)
+#   * Pin the image by digest (never `:latest`) before any real deploy.
+#   * Cost figures live in the runbook and trace to the source hosting report.
+# ─────────────────────────────────────────────────────────────────────────────
+version: "2.0"
+
+services:
+  atlas:
+    # ---- IMAGE (PLACEHOLDER) --------------------------------------------------
+    # Replace with the pinned digest of our published ATLAS W4 serving image.
+    # NEVER use a floating tag like ":latest" in a real lease (Akash guidance).
+    #   e.g. ghcr.io/thebeastagi/atlas-engine@sha256:<64-hex-digest>
+    image: ghcr.io/thebeastagi/atlas-engine:PLACEHOLDER-PIN-BY-DIGEST
+    expose:
+      - port: 8080          # container port: `atlas api serve` OpenAI-compat
+        as: 8080            # external port
+        proto: tcp
+        to:
+          - global: true    # public HTTPS endpoint (front it with the CF Worker)
+    env:
+      # ---- Model / engine ----------------------------------------------------
+      - ATLAS_MODEL_ID=olmo3-32b
+      # W4 (AWQ 4-bit) weights pulled/cached to the persistent volume below.
+      - ATLAS_HF_REPO=cyankiwi/Olmo-3-32B-Think-AWQ-4bit
+      - ATLAS_WEIGHTS_DIR=/home/atlas/models/olmo3-32b-think-w4
+      - ATLAS_BIND=0.0.0.0:8080
+      # ---- Serving safety knobs (match astra-01 production defaults) ----------
+      # Answer-reserve guard (#168): Think model must not exhaust budget inside
+      # <think> and return an empty answer. Keep the reserve non-zero.
+      - ATLAS_ANSWER_RESERVE=512
+      # Per-request wall-clock deadline so a stuck slot can't wedge the queue.
+      - ATLAS_REQUEST_DEADLINE_SECS=600
+      # ---- Auth (PLACEHOLDER — inject a dedicated rotatable key at deploy) ----
+      # WARNING: Akash SDL env is visible to the provider. Do NOT put a shared
+      # or production Bearer here. See README §Secrets for the safe pattern.
+      - ATLAS_API_KEY=REPLACE_AT_DEPLOY_WITH_DEDICATED_ROTATABLE_KEY
+    params:
+      storage:
+        weights:
+          # Persistent volume for the ~20-24 GB W4 weights + tokenizer so the
+          # model is not re-downloaded on every restart/relocation.
+          mount: /home/atlas/models
+          readOnly: false
+
+profiles:
+  compute:
+    atlas:
+      resources:
+        cpu:
+          units: 8
+        memory:
+          size: 32Gi
+        gpu:
+          units: 1
+          attributes:
+            vendor:
+              nvidia:
+                # Target the 80 GB A100. W4 32B needs a single 80 GB card
+                # (~20-24 GB weights + KV headroom). See report §1.
+                - model: a100
+                  ram: 80Gi
+        storage:
+          - size: 20Gi          # ephemeral root
+          - name: weights       # persistent model cache (see service params)
+            size: 60Gi
+            attributes:
+              persistent: true
+              class: beta3       # SSD-class persistent storage
+  placement:
+    dcloud:
+      # Prefer reserved / audited datacenter-tier providers for a PUBLIC chat
+      # endpoint (Akash gives no managed SLA/failover). Optionally pin trusted
+      # providers with an `attributes:` + `signedBy:` block at deploy time.
+      pricing:
+        atlas:
+          # ---- Bid ceiling (max you'll pay). Two options: --------------------
+          # (A) Pay in AKT — denom uakt (1 AKT = 1e6 uakt). Amount below is the
+          #     max monthly bid ceiling in uakt; providers bid at/under it.
+          denom: uakt
+          amount: 800000
+          # (B) Pay in USDC (recommended: price-stable, no token trading/KYC).
+          #     Swap the two lines above for the axlUSDC IBC denom, e.g.:
+          #       denom: ibc/<AXLUSDC_MAINNET_IBC_DENOM>   # fetch live at deploy
+          #       amount: 1100000                          # 1.10 USDC/hr-equiv
+          #     Confirm the current USDC denom from Akash docs before deploying.
+
+deployment:
+  atlas:
+    dcloud:
+      profile: atlas
+      count: 1
