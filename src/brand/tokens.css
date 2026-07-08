@@ -1,0 +1,39 @@
+/* ═══════════════════════════════════════════════════════════════════
+   THE BEAST — canonical design tokens (One Beast UX, mission #69)
+   Source of truth for every *.thebeastagi.com property.
+   Properties may inline copies of these values (workers, HF Space),
+   but THIS file defines them. Update here first, then propagate.
+   v1 · 2026-07-07 · beast-engineer
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  /* surfaces */
+  --bg:       #0a0a0f;
+  --bg-alt:   #0e0e16;
+  --panel:    #12121c;
+  --panel-2:  #171725;   /* raised panel */
+  --panel-3:  #1d1d2e;   /* hover */
+  /* text */
+  --text:     #e8e8ee;
+  --muted:    #9a9aab;
+  --muted-2:  #62626e;   /* dim labels */
+  /* brand accents */
+  --accent:   #ff5a3c;
+  --accent2:  #ff8a3c;
+  --accent3:  #ff3c5a;
+  --accent-dim: #b45a24;
+  --grad:     linear-gradient(100deg,#ff8a3c 0%,#ff5a3c 45%,#ff3c5a 100%);
+  --glow:     rgba(255,138,60,0.18);
+  /* functional status */
+  --ok:       #4ECDC4;
+  --warn:     #F0A030;
+  --err:      #E8453C;
+  /* lines & radii */
+  --line:     rgba(255,255,255,.07);
+  --line-2:   rgba(255,255,255,.04);
+  --radius:   10px;
+  --radius-sm: 6px;
+  /* type */
+  --font-d:   'Space Grotesk', system-ui, sans-serif;  /* display: weight 600-700 */
+  --font-b:   'Inter', system-ui, sans-serif;          /* body */
+  --font-m:   'JetBrains Mono', monospace;             /* data */
+}

@@ -1,0 +1,53 @@
+# AtlasChat — LibreChat compatibility config
+# ------------------------------------------------------------------------------
+# For anyone who wants the classic LibreChat-fork path (issue #8's literal ask):
+# drop this into a LibreChat deployment as `librechat.yaml`. It wires LibreChat
+# to OUR ATLAS engine as a custom OpenAI-compatible endpoint, and enables MCP.
+#
+# The Cloudflare-native app in this repo is the primary deliverable; this file is
+# the interop bridge so both routes work.
+#
+# Docs: https://www.librechat.ai/docs/configuration/librechat_yaml
+#
+# SECRETS: never hard-code keys. Values below use ${ENV_VAR} placeholders that
+# LibreChat resolves from its environment / .env. Set these in LibreChat's .env:
+#   ATLAS_BASE_URL=https://atlas.thebeastagi.com/v1   (or http://host:8080/v1)
+#   ATLAS_API_KEY=<the ATLAS bearer key — do NOT commit>
+# ------------------------------------------------------------------------------
+
+version: 1.2.1
+cache: true
+
+endpoints:
+  custom:
+    - name: "ATLAS"
+      apiKey: "${ATLAS_API_KEY}"
+      baseURL: "${ATLAS_BASE_URL}"
+      models:
+        default: ["olmo3-32b"]
+        fetch: true            # also pull /v1/models live
+      titleConvo: true
+      titleModel: "olmo3-32b"
+      modelDisplayLabel: "OLMo-3-32B-Think · ATLAS"
+      # Think models spend tokens inside <think>; too small a cap => EMPTY answer
+      # (the answer-reserve bug, ATLAS #168). Keep max output >= 2048.
+      addParams:
+        max_tokens: 2048
+        temperature: 0.7
+        top_p: 0.95
+      # OLMo-3-Think streams reasoning inside <think>...</think>. LibreChat
+      # renders these when reasoning is enabled for the endpoint.
+
+# MCP servers — LibreChat's built-in MCP support.
+# https://www.librechat.ai/docs/features/mcp
+mcpServers:
+  # Example: a Streamable-HTTP MCP server (works on any host).
+  example-echo:
+    type: streamable-http
+    url: "${MCP_EXAMPLE_URL}"        # e.g. https://mcp.example.com/mcp
+  # ATLAS GraphPalace tools, via the HTTP bridge described in ../docs/MCP.md.
+  atlas-graphpalace:
+    type: streamable-http
+    url: "${MCP_GRAPHPALACE_URL}"
+    headers:
+      Authorization: "Bearer ${MCP_GRAPHPALACE_TOKEN}"

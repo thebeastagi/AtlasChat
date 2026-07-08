@@ -1,0 +1,35 @@
+{
+  "name": "atlaschat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AtlasChat — a Cloudflare-native chat app served by The Beast's ATLAS engine (OLMo-3-32B-Think) with MCP support.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "preview": "vite preview",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "npm run build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply atlaschat --local",
+    "db:migrate:remote": "wrangler d1 migrations apply atlaschat --remote"
+  },
+  "dependencies": {
+    "hono": "^4.6.14",
+    "marked": "^14.1.4",
+    "dompurify": "^3.2.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241224.0",
+    "@types/dompurify": "^3.0.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "wrangler": "^3.99.0"
+  }
+}

@@ -1,0 +1,12 @@
+# AtlasChat — local secrets template.
+# Copy to `.dev.vars` for local `wrangler dev`. NEVER commit `.dev.vars`.
+# In production these are set with `wrangler secret put <NAME>` (see docs/DEPLOY.md).
+
+# Base URL of the ATLAS OpenAI-compatible endpoint (`atlas api serve`), INCLUDING /v1.
+# Local A100 (via SSH port-forward):   http://127.0.0.1:8080/v1
+# Fleet public tunnel (Bearer-gated):  https://atlas.thebeastagi.com/v1
+ATLAS_BASE_URL="http://127.0.0.1:8080/v1"
+
+# Bearer key for the ATLAS endpoint. On the A100 it lives at
+# ~robindey/.config/atlas/api-key — reference it, do not paste it into git.
+ATLAS_API_KEY="set-me-locally-do-not-commit"

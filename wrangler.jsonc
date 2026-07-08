@@ -1,0 +1,47 @@
+{
+  // AtlasChat — Cloudflare Worker (single worker: static SPA assets + /api backend).
+  // Docs: docs/DEPLOY.md. Secrets (ATLAS_BASE_URL, ATLAS_API_KEY) are set with
+  // `wrangler secret put` and are NEVER committed. IDs below are placeholders that
+  // Robin/ops must fill after creating the D1 DB and KV namespace.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "atlaschat",
+  "main": "worker/index.ts",
+  "compatibility_date": "2024-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    // Non-secret config. The model id served by ATLAS `api serve` on :8080.
+    "ATLAS_MODEL": "olmo3-32b",
+    // Think models spend tokens inside <think>; too low a cap => EMPTY answer
+    // (this was the #168 answer-reserve bug). Keep >= 2048.
+    "ATLAS_DEFAULT_MAX_TOKENS": "2048",
+    // Per-IP request budget per window (see worker/lib/ratelimit.ts).
+    "RATE_LIMIT_MAX": "30",
+    "RATE_LIMIT_WINDOW_SECS": "60",
+    // Public display name for the model card.
+    "ATLAS_MODEL_LABEL": "OLMo-3-32B-Think (AWQ W4) · ATLAS engine",
+    // MCP: comma-separated names enabled from worker/lib/mcpConfig.ts, or empty.
+    "MCP_ENABLED_SERVERS": ""
+  },
+  // D1 — conversation + message store (opt-in server sync; local-first by default).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "atlaschat",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // KV — rate-limit counters.
+  "kv_namespaces": [
+    {
+      "binding": "RATE_LIMIT",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ]
+}
