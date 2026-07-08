@@ -14,12 +14,18 @@
     "not_found_handling": "single-page-application"
   },
   "observability": { "enabled": true },
+  // Production custom domain. Wrangler provisions the CF-managed cert + DNS.
+  "routes": [{ "pattern": "chat.thebeastagi.com", "custom_domain": true }],
   "vars": {
     // Non-secret config. The model id served by ATLAS `api serve` on :8080.
     "ATLAS_MODEL": "olmo3-32b",
     // Think models spend tokens inside <think>; too low a cap => EMPTY answer
     // (this was the #168 answer-reserve bug). Keep >= 2048.
     "ATLAS_DEFAULT_MAX_TOKENS": "2048",
+    // Upper bound on max_tokens — the single A100 serializes inference, so cap
+    // any one request from monopolizing it. Input prompt is also char-capped.
+    "ATLAS_MAX_TOKENS_CEIL": "4096",
+    "ATLAS_MAX_INPUT_CHARS": "24000",
     // Per-IP request budget per window (see worker/lib/ratelimit.ts).
     "RATE_LIMIT_MAX": "30",
     "RATE_LIMIT_WINDOW_SECS": "60",
@@ -33,7 +39,7 @@
     {
       "binding": "DB",
       "database_name": "atlaschat",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "9fdccd16-c30d-4c3f-b3b1-ededa0fe2309",
       "migrations_dir": "migrations"
     }
   ],
@@ -41,7 +47,7 @@
   "kv_namespaces": [
     {
       "binding": "RATE_LIMIT",
-      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+      "id": "e47951044d1e4b418724d1c8ba6fe9df"
     }
   ]
 }

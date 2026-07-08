@@ -24,8 +24,11 @@ export interface ChatRequestBody {
  */
 export function buildUpstreamRequest(env: Env, body: ChatRequestBody, stream: boolean) {
   const floor = parseInt(env.ATLAS_DEFAULT_MAX_TOKENS || "2048", 10) || 2048;
+  // Ceiling protects the single A100 backend: without it a client could request
+  // an enormous max_tokens and monopolize the serialized model for minutes.
+  const ceil = parseInt(env.ATLAS_MAX_TOKENS_CEIL || "4096", 10) || 4096;
   const requested = typeof body.max_tokens === "number" ? body.max_tokens : floor;
-  const max_tokens = Math.max(requested, floor);
+  const max_tokens = Math.min(Math.max(requested, floor), Math.max(floor, ceil));
 
   return {
     model: env.ATLAS_MODEL,

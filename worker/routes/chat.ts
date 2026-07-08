@@ -31,6 +31,19 @@ chat.post("/", async (c) => {
   if (!Array.isArray(body.messages) || body.messages.length === 0) {
     return c.json({ error: "bad_request", message: "messages[] required." }, 400);
   }
+  // Input-size cap: bound the prompt so a huge payload can't tie up the single
+  // A100 in a multi-minute prefill. ~24k chars ≈ ~6-8k tokens.
+  const maxInputChars = parseInt(env.ATLAS_MAX_INPUT_CHARS || "24000", 10) || 24000;
+  const totalChars = body.messages.reduce(
+    (n, m) => n + (typeof m.content === "string" ? m.content.length : 0),
+    0,
+  );
+  if (totalChars > maxInputChars) {
+    return c.json(
+      { error: "too_large", message: `Input too large (${totalChars} > ${maxInputChars} chars).` },
+      413,
+    );
+  }
 
   const upstream = buildUpstreamRequest(env, body, true);
 
