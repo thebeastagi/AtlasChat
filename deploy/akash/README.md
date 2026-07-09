@@ -42,6 +42,13 @@ The Worker keeps the origin Bearer server-side, floors `max_tokens`, and rate
 limits — identical to the current astra-01 tunnel setup, just repointed at the
 Akash lease URL via the `ATLAS_BASE_URL` secret. **No engine change** is needed.
 
+> **Scale-out:** the single-lease diagram above is the baseline. For a
+> resilient, horizontally-scalable tier (multiple leases/providers behind the
+> Worker load balancer, health checks, failover, autoscale, cost model at
+> 1/2/N replicas), see **[`docs/AKASH_SCALE.md`](../../docs/AKASH_SCALE.md)** +
+> the `deploy-scale.yaml` / `deploy-gateway.yaml` manifests. The Worker becomes
+> the load balancer via the `ATLAS_BASE_URLS` pool secret — still no engine change.
+
 ## Cost (indicative — re-verify live at deploy)
 
 Figures trace to the source hosting report; Akash pricing is a marketplace-driven
@@ -55,8 +62,12 @@ target and must be re-checked at deploy time.
 **Pilot budget:** seed **~$1,000–1,500** in escrow for a 1-month A100 pilot plus
 buffer. Nothing is spent until Robin says go.
 
-Parallel funding note: a **Fetch.ai Questbook grant** is being pursued (by the
-fleet engineer, separately) to offset pilot compute — pilot does not block on it.
+Parallel funding note: an **ASI Alliance grant** is being pursued (by the fleet
+engineer, separately) to offset pilot + sustained hosting — leading with the
+**Fetch.ai Startup Accelerator**, with **SingularityNET Deep Funding** as the
+secondary milestone-cash path. (The earlier "Fetch × Questbook" premise was a
+mix-up — no such dashboard exists; see the grant package in `/shared/research/`.)
+The pilot does not block on grant funding.
 
 ## Prerequisites
 

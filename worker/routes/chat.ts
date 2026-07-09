@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../env";
-import { buildUpstreamRequest, upstreamHeaders, atlasUrl, type ChatRequestBody } from "../lib/atlas";
+import { buildUpstreamRequest, type ChatRequestBody } from "../lib/atlas";
+import { fetchAtlasWithFailover } from "../lib/backendPool";
 import { checkRateLimit, clientIp } from "../lib/ratelimit";
 
 export const chat = new Hono<{ Bindings: Env }>();
@@ -47,9 +48,12 @@ chat.post("/", async (c) => {
 
   const upstream = buildUpstreamRequest(env, body, true);
 
-  const res = await fetch(atlasUrl(env, "/chat/completions"), {
+  // Load-balance across the ATLAS pool (multiple Akash leases/providers) with
+  // connect-time failover. For a single configured backend this behaves exactly
+  // like a direct fetch. Auth Bearer is injected inside the pool client.
+  const res = await fetchAtlasWithFailover(env, "/chat/completions", {
     method: "POST",
-    headers: upstreamHeaders(env),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(upstream),
   });
 

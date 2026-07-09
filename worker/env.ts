@@ -4,8 +4,12 @@
 
 export interface Env {
   // --- Secrets (wrangler secret put) ---
-  ATLAS_BASE_URL: string; // e.g. https://atlas.thebeastagi.com/v1
-  ATLAS_API_KEY: string; // Bearer for the ATLAS endpoint
+  ATLAS_BASE_URL: string; // single-backend URL, e.g. https://atlas.thebeastagi.com/v1
+  // Optional comma/whitespace-separated POOL of ATLAS backends (each incl. /v1)
+  // for scale-out across multiple Akash leases/providers. When set it takes
+  // precedence over ATLAS_BASE_URL; when unset the single URL is used unchanged.
+  ATLAS_BASE_URLS?: string;
+  ATLAS_API_KEY: string; // Bearer for the ATLAS endpoint(s) — shared across the pool
 
   // --- Vars (wrangler.jsonc) ---
   ATLAS_MODEL: string; // "olmo3-32b"

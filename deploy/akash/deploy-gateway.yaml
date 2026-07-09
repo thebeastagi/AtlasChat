@@ -1,0 +1,120 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# ATLAS inference — Akash SDL (IN-CLUSTER GATEWAY + N GPU replicas)
+#
+# ALTERNATIVE to the Cloudflare-Worker load balancer. Useful when a consumer
+# needs a single self-contained Akash URL with built-in health-checking and
+# does NOT sit behind Cloudflare. One deployment runs:
+#   • `atlas`   — N GPU replicas (private, NOT globally exposed)
+#   • `gateway` — an HAProxy that health-checks the replicas and load-balances,
+#                 exposing the ONLY public port.
+#
+# Akash service DNS: the gateway reaches the GPU pool at `http://atlas:8080`,
+# which Akash resolves round-robin across the healthy `atlas` replicas. HAProxy
+# adds active health checks + fast ejection on top of that.
+#
+# TRADE-OFF: the gateway is a single point of failure WITHIN this lease. For true
+# fault tolerance still run multiple leases across providers and put the CF
+# Worker (worker/lib/backendPool.ts) in front of the several gateway URLs. The
+# recommended primary architecture is CF-Worker-LB → many single-replica leases;
+# this file is the "portable, no-Cloudflare" option.
+#
+# STATUS: scaffolding / review only — deploys nothing. Secrets are placeholders.
+# Pin BOTH images by digest before any real deploy.
+# ─────────────────────────────────────────────────────────────────────────────
+version: "2.0"
+
+services:
+  atlas:
+    image: ghcr.io/thebeastagi/atlas-engine:PLACEHOLDER-PIN-BY-DIGEST
+    # NOTE: no `expose ... global: true` — the GPU replicas are private; only the
+    # gateway is public. They are reachable in-cluster as http://atlas:8080.
+    expose:
+      - port: 8080
+        as: 8080
+        proto: tcp
+        to:
+          - service: gateway   # allow ONLY the gateway service to reach the pool
+    env:
+      - ATLAS_MODEL_ID=olmo3-32b
+      - ATLAS_HF_REPO=cyankiwi/Olmo-3-32B-Think-AWQ-4bit
+      - ATLAS_WEIGHTS_DIR=/home/atlas/models/olmo3-32b-think-w4
+      - ATLAS_BIND=0.0.0.0:8080
+      - ATLAS_ANSWER_RESERVE=512
+      - ATLAS_REQUEST_DEADLINE_SECS=600
+      - ATLAS_MAX_INFLIGHT=4
+      - ATLAS_API_KEY=REPLACE_AT_DEPLOY_WITH_DEDICATED_ROTATABLE_KEY
+    params:
+      storage:
+        weights:
+          mount: /home/atlas/models
+          readOnly: false
+
+  gateway:
+    # HAProxy config is supplied at deploy time (configmap-style env or a small
+    # custom image). Reference haproxy.cfg is committed alongside this SDL:
+    #   deploy/akash/gateway/haproxy.cfg
+    # Build a tiny image FROM haproxy:2.9-alpine COPYing that cfg, pin its digest.
+    image: ghcr.io/thebeastagi/atlas-gateway:PLACEHOLDER-PIN-BY-DIGEST
+    expose:
+      - port: 8080
+        as: 443
+        proto: tcp
+        to:
+          - global: true       # the ONLY public endpoint
+    env:
+      # HAProxy injects this as the upstream Bearer so the browser never sees it.
+      - ATLAS_API_KEY=REPLACE_AT_DEPLOY_WITH_DEDICATED_ROTATABLE_KEY
+      - ATLAS_UPSTREAM=http://atlas:8080   # Akash round-robins across replicas
+      - ATLAS_HEALTH_PATH=/v1/models       # active health check target
+
+profiles:
+  compute:
+    atlas:
+      resources:
+        cpu:
+          units: 8
+        memory:
+          size: 32Gi
+        gpu:
+          units: 1
+          attributes:
+            vendor:
+              nvidia:
+                - model: a100
+                  ram: 80Gi
+        storage:
+          - size: 20Gi
+          - name: weights
+            size: 60Gi
+            attributes:
+              persistent: true
+              class: beta3
+    gateway:
+      # HAProxy is tiny — CPU-only, cheap, negligible cost next to the GPUs.
+      resources:
+        cpu:
+          units: 1
+        memory:
+          size: 512Mi
+        storage:
+          - size: 1Gi
+  placement:
+    dcloud:
+      pricing:
+        atlas:
+          denom: uakt
+          amount: 800000
+        gateway:
+          denom: uakt
+          amount: 20000
+
+deployment:
+  atlas:
+    dcloud:
+      profile: atlas
+      count: 2          # GPU replica pool size (scale knob)
+  gateway:
+    dcloud:
+      profile: gateway
+      count: 1          # single in-cluster LB (SPOF within this lease — see note)

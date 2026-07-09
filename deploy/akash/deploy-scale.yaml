@@ -1,0 +1,116 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# AtlasChat / ATLAS inference backend — Akash SDL (SCALE-OUT, N replicas)
+#
+# Horizontal scale of the W4-quantised OLMo-3-32B-Think ATLAS engine: `count: N`
+# identical GPU replicas of the `atlas` service within ONE deployment/provider.
+# Akash round-robins the exposed ingress hostname across the healthy replicas, so
+# a single lease can serve N concurrent A100s behind one URL.
+#
+# ┌── SCALING TIERS ───────────────────────────────────────────────────────────┐
+# │  • Vertical-within-lease : bump `count:` below (2, 3, … up to the provider's │
+# │    free A100 inventory). One URL, provider-side round-robin. Cheapest to run.│
+# │  • Cross-provider failover: run this SDL as SEPARATE leases on DIFFERENT     │
+# │    providers (deploy-standby.yaml is the 1-replica variant for that), then   │
+# │    let the AtlasChat Worker load-balance across the lease URLs (ATLAS_BASE_  │
+# │    URLS). This survives a whole-provider outage — the real resiliency win.   │
+# └────────────────────────────────────────────────────────────────────────────┘
+#
+# STATUS: scaffolding / review only. This file does NOT deploy anything. A real
+# `provider-services tx deployment create` costs money and is gated on Robin
+# funding a pilot wallet — see deploy/akash/README.md and docs/AKASH_SCALE.md.
+#
+# GUARDRAILS (same as the single-replica SDL):
+#   * No secrets. `ATLAS_API_KEY` is a PLACEHOLDER — Akash manifests are visible
+#     to the leased provider; inject a dedicated, rotatable key at deploy time.
+#   * Pin the image by digest (never `:latest`) before any real deploy.
+#   * count>1 replicas may land on the SAME physical host (Akash gives no
+#     anti-affinity guarantee) — for host/provider fault-tolerance use multiple
+#     leases across providers, not just a higher count.
+# ─────────────────────────────────────────────────────────────────────────────
+version: "2.0"
+
+services:
+  atlas:
+    # ---- IMAGE (PLACEHOLDER) — pin by digest before any real deploy ----------
+    #   e.g. ghcr.io/thebeastagi/atlas-engine@sha256:<64-hex-digest>
+    image: ghcr.io/thebeastagi/atlas-engine:PLACEHOLDER-PIN-BY-DIGEST
+    expose:
+      - port: 8080          # container port: `atlas api serve` OpenAI-compat
+        as: 8080            # external port; Akash round-robins across replicas
+        proto: tcp
+        to:
+          - global: true    # public HTTPS endpoint (front it with the CF Worker)
+    env:
+      - ATLAS_MODEL_ID=olmo3-32b
+      - ATLAS_HF_REPO=cyankiwi/Olmo-3-32B-Think-AWQ-4bit
+      - ATLAS_WEIGHTS_DIR=/home/atlas/models/olmo3-32b-think-w4
+      - ATLAS_BIND=0.0.0.0:8080
+      # Answer-reserve guard (#168): keep non-zero so Think doesn't return empty.
+      - ATLAS_ANSWER_RESERVE=512
+      - ATLAS_REQUEST_DEADLINE_SECS=600
+      # Per-replica in-flight cap. With batched prefill each A100 can serve a few
+      # concurrent slots; the Worker's per-IP rate limit is the outer guard.
+      - ATLAS_MAX_INFLIGHT=4
+      # Lightweight readiness surface for the Worker health-check / breaker.
+      # `atlas api serve` answers GET /v1/models when the model is loaded.
+      # ---- Auth (PLACEHOLDER — inject a dedicated rotatable key at deploy) ----
+      - ATLAS_API_KEY=REPLACE_AT_DEPLOY_WITH_DEDICATED_ROTATABLE_KEY
+    params:
+      storage:
+        weights:
+          mount: /home/atlas/models
+          readOnly: false
+
+profiles:
+  compute:
+    atlas:
+      resources:
+        cpu:
+          units: 8
+        memory:
+          size: 32Gi
+        gpu:
+          units: 1
+          attributes:
+            vendor:
+              nvidia:
+                - model: a100
+                  ram: 80Gi
+        storage:
+          - size: 20Gi          # ephemeral root
+          - name: weights       # persistent model cache per replica
+            size: 60Gi
+            attributes:
+              persistent: true
+              class: beta3
+  placement:
+    dcloud:
+      # For a PUBLIC endpoint prefer reserved / audited datacenter-tier providers
+      # (Akash gives no managed SLA). Pin trusted providers at deploy time with
+      # an `attributes:` + `signedBy:` block, e.g.:
+      #   attributes:
+      #     host: akash
+      #     tier: datacenter
+      #   signedBy:
+      #     anyOf:
+      #       - "akash1365yvmc4s7awdyj3n2sav7xfx76adc6dnmlx63"   # audited attestor
+      pricing:
+        atlas:
+          # Bid ceiling is PER REPLICA per block; total spend ≈ count × this.
+          # (A) AKT:
+          denom: uakt
+          amount: 800000
+          # (B) USDC (recommended, price-stable): swap to the axlUSDC IBC denom,
+          #     confirm the live denom from Akash docs before deploying:
+          #       denom: ibc/<AXLUSDC_MAINNET_IBC_DENOM>
+          #       amount: 1100000
+
+deployment:
+  atlas:
+    dcloud:
+      profile: atlas
+      # ── SCALE KNOB ──────────────────────────────────────────────────────────
+      # Number of identical A100 replicas in THIS lease. Start at 2 for HA within
+      # a provider; raise as demand grows. Cross-provider HA = multiple leases.
+      count: 2
