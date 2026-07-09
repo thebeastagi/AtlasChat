@@ -1,7 +1,7 @@
 import type { Message, ModelCard } from "./types";
 
 export interface StreamCallbacks {
-  onReasoning: (delta: string) => void; // tokens inside <think>...</think>
+  onReasoning: (delta: string) => void; // live chain-of-thought (delta.reasoning)
   onContent: (delta: string) => void; // visible answer tokens
   onDone: () => void;
   onError: (message: string) => void;
@@ -96,8 +96,30 @@ export async function streamChat(
         }
         try {
           const json = JSON.parse(data);
-          const delta: string | undefined = json.choices?.[0]?.delta?.content;
-          if (delta) route(delta);
+          // Upstream may inject an error frame mid-stream (e.g. deferred proxy
+          // upstream failure). Surface it and stop.
+          if (json.error) {
+            const em =
+              typeof json.error === "string"
+                ? json.error
+                : json.error?.message || "stream error";
+            cb.onError(em);
+            return;
+          }
+          const delta = json.choices?.[0]?.delta;
+          if (!delta) continue;
+          // ATLAS (OLMo-3-Think) streams chain-of-thought LIVE in a dedicated
+          // `reasoning` field (OpenAI/DeepSeek-style), NOT inside <think> tags in
+          // `content`. Wire it straight to the reasoning channel so the panel
+          // fills token-by-token while the model thinks — this is what makes the
+          // long think phase feel alive instead of frozen.
+          const reasoning: string | undefined = delta.reasoning ?? delta.reasoning_content;
+          if (typeof reasoning === "string" && reasoning) cb.onReasoning(reasoning);
+          // Visible answer tokens. We still run content through the <think>-tag
+          // splitter as a fallback in case a future model path inlines the trace
+          // in `content` instead of the dedicated field.
+          const content: string | undefined = delta.content;
+          if (typeof content === "string" && content) route(content);
         } catch {
           /* skip malformed frame */
         }

@@ -159,3 +159,29 @@ a:hover { text-decoration: underline; }
 }
 .suggestions button:hover { border-color: var(--accent-dim); color: var(--text); }
 .err { color: var(--err); font-size: 13px; margin-top: 8px; }
+
+/* ---------- live stream status (perceived-latency indicator) ---------- */
+.stream-status {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+  font-family: var(--font-m); font-size: 12px; color: var(--muted);
+}
+.stream-status .dots { display: inline-flex; gap: 4px; }
+.stream-status .dots i {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: linear-gradient(135deg,#ff8a3c,#ff3c5a);
+  display: inline-block; animation: ss-bounce 1s ease-in-out infinite;
+}
+.stream-status .dots i:nth-child(2) { animation-delay: 0.15s; }
+.stream-status .dots i:nth-child(3) { animation-delay: 0.3s; }
+.stream-status .label { color: var(--text); }
+.stream-status .ellipsis { animation: ss-fade 1.4s ease-in-out infinite; }
+.stream-status .elapsed {
+  margin-left: auto; color: var(--muted-2); font-variant-numeric: tabular-nums;
+}
+@keyframes ss-bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes ss-fade { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+/* subtle pulse on the reasoning header while thinking is live */
+.reasoning[open] summary { transition: color 0.2s; }
