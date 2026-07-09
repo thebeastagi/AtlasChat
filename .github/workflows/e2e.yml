@@ -1,0 +1,36 @@
+name: E2E (Playwright)
+
+# Manual / scheduled by design: the suite targets the LIVE deployment (single
+# serialized A100 + per-IP rate limit), so we do NOT run it on every PR push.
+# Trigger it on demand, or point BASE_URL at a preview / `wrangler dev`.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Site under test"
+        required: false
+        default: "https://chat.thebeastagi.com"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Run e2e
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report/
+          retention-days: 14
