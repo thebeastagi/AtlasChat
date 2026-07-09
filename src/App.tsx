@@ -37,6 +37,7 @@ export default function App() {
   const [targets, setTargets] = useState<Target[]>([]);
   const [target, setTarget] = useState<string>("atlas");
   const [dirOpen, setDirOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [seed, setSeed] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,16 +163,32 @@ export default function App() {
   );
 
   return (
-    <div className="app">
+    <div className={`app ${navOpen ? "nav-open" : ""}`}>
       <Sidebar
         conversations={conversations}
         activeId={activeId}
-        onNew={startNew}
-        onSelect={setActiveId}
+        onNew={() => {
+          startNew();
+          setNavOpen(false);
+        }}
+        onSelect={(id) => {
+          setActiveId(id);
+          setNavOpen(false);
+        }}
         onDelete={removeConv}
+        onClose={() => setNavOpen(false)}
       />
+      <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <div className="main">
         <div className="topbar">
+          <button
+            className="hamburger"
+            onClick={() => setNavOpen((v) => !v)}
+            aria-label="Toggle menu"
+            aria-expanded={navOpen}
+          >
+            ☰
+          </button>
           <ModelCard card={card} />
           <div className="topbar-right">
             <TargetPicker targets={targets} value={target} onChange={setTarget} />

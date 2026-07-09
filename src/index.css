@@ -24,7 +24,34 @@ a:hover { text-decoration: underline; }
 
 /* ---------- layout ---------- */
 .app { display: grid; grid-template-columns: 268px 1fr; height: 100%; }
-@media (max-width: 760px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } }
+/* NB: use `.app > .sidebar` (specificity 0,2,0) so this beats the later
+   `.sidebar{display:flex}` base rule (0,1,0) — a plain `.sidebar{display:none}`
+   here is silently overridden by source order and never hides the sidebar. */
+@media (max-width: 760px) { .app { grid-template-columns: 1fr; } .app > .sidebar { display: none; } }
+
+/* mobile hamburger toggle (topbar) — desktop hidden, shown ≤760px */
+.hamburger {
+  display: none; background: var(--panel-2); color: var(--muted);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  width: 38px; height: 38px; place-items: center; font-size: 18px; line-height: 1;
+  flex-shrink: 0;
+}
+.hamburger:hover { background: var(--panel-3); color: var(--text); border-color: var(--accent-dim); }
+.nav-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 55; display: none;
+}
+.drawer-close-nav { display: none; }
+@media (max-width: 760px) {
+  .hamburger { display: grid; }
+  .app.nav-open .nav-backdrop { display: block; }
+  /* sidebar becomes an overlay drawer when opened via hamburger */
+  .app.nav-open .sidebar {
+    display: flex; position: fixed; top: 0; left: 0; z-index: 60;
+    width: min(280px, 85vw); height: 100%;
+    box-shadow: 2px 0 24px rgba(0,0,0,0.45);
+  }
+  .app.nav-open .drawer-close-nav { display: grid; }
+}
 
 /* ---------- sidebar ---------- */
 .sidebar {
@@ -39,6 +66,11 @@ a:hover { text-decoration: underline; }
 .brand .name .accent {
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+.drawer-close-nav {
+  margin-left: auto; background: transparent; border: none; color: var(--muted);
+  font-size: 16px; width: 32px; height: 32px; place-items: center; border-radius: var(--radius-sm);
+}
+.drawer-close-nav:hover { background: var(--panel-2); color: var(--text); }
 .new-chat {
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 10px 12px; font-weight: 600; text-align: left;
@@ -66,7 +98,7 @@ a:hover { text-decoration: underline; }
 .dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .badge {
   font-family: var(--font-m); font-size: 11px; padding: 3px 8px; border-radius: 999px;
-  border: 1px solid var(--line); color: var(--muted);
+  border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
 }
 .badge a { color: var(--accent2); }
 
@@ -202,6 +234,29 @@ a:hover { text-decoration: underline; }
 }
 .dir-btn:hover { background: var(--panel-3); color: var(--text); border-color: var(--accent-dim); }
 @media (max-width: 760px) { .target-picker .tp-label, .topbar-right .badge { display: none; } }
+
+/* ---------- D1/D3/D5: phone-width topbar (must fit ≤375px, no ICB expansion) ---------- */
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; }
+  .model-card { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  /* D5: truncate the long model-name label instead of a 7-line column */
+  .model-card > span:not(.dot):not(.badge) {
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* D3: drop the redundant "open weights ↗" pill on phones (in the model card page) */
+  .model-card .badge { display: none; }
+  /* topbar-right wraps to its own full-width row; select stops forcing width */
+  .topbar-right { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .target-picker { flex: 1 1 100%; min-width: 0; }
+  .target-picker select { width: 100%; max-width: 100%; min-width: 0; }
+  .dir-btn { flex-shrink: 0; }
+}
+
+/* ---------- M1: WCAG 2.5.5 touch targets on coarse pointers ---------- */
+@media (pointer: coarse) {
+  .send { width: 44px; height: 44px; }
+  .stop { height: 44px; }
+}
 
 .sovereignty-banner {
   margin: 0; padding: 9px 20px; font-size: 12.5px; line-height: 1.5;

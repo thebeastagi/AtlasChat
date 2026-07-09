@@ -6,12 +6,14 @@ export function Sidebar({
   onNew,
   onSelect,
   onDelete,
+  onClose,
 }: {
   conversations: Conversation[];
   activeId: string | null;
   onNew: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
+  onClose?: () => void;
 }) {
   return (
     <aside className="sidebar">
@@ -20,6 +22,14 @@ export function Sidebar({
         <span className="name">
           Atlas<span className="accent">Chat</span>
         </span>
+        <button
+          className="drawer-close-nav"
+          onClick={onClose}
+          aria-label="Close menu"
+          title="Close menu"
+        >
+          ✕
+        </button>
       </div>
       <button className="new-chat" onClick={onNew}>
         ＋ New chat
