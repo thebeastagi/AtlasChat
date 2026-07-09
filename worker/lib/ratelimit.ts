@@ -36,6 +36,41 @@ export async function checkRateLimit(env: Env, ip: string): Promise<RateResult> 
   return { ok: true, remaining: Math.max(0, limit - current - 1), limit, resetSecs };
 }
 
+export interface QuotaResult {
+  ok: boolean;
+  used: number;
+  cap: number;
+  resetSecs: number;
+}
+
+/**
+ * Per-IP DAILY quota counter (UTC day) backed by KV. Used to cap usage of the
+ * opt-in ASI:One / Agentverse path, which has real per-call cost with a third
+ * party. This is a coarse cost guard, not billing — a Durable Object per-user
+ * budget is the phase-2 upgrade. `probeOnly` checks without incrementing.
+ */
+export async function checkDailyQuota(
+  env: Env,
+  ns: string,
+  ip: string,
+  cap: number,
+  probeOnly = false,
+): Promise<QuotaResult> {
+  const now = Date.now();
+  const day = Math.floor(now / 1000 / 86400);
+  const key = `dq:${ns}:${ip}:${day}`;
+  const resetSecs = (day + 1) * 86400 - Math.floor(now / 1000);
+
+  const used = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
+  if (used >= cap) {
+    return { ok: false, used, cap, resetSecs };
+  }
+  if (!probeOnly) {
+    await env.RATE_LIMIT.put(key, String(used + 1), { expirationTtl: 86400 + 60 });
+  }
+  return { ok: true, used: used + (probeOnly ? 0 : 1), cap, resetSecs };
+}
+
 export function clientIp(req: Request): string {
   return (
     req.headers.get("cf-connecting-ip") ||

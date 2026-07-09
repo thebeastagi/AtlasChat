@@ -10,3 +10,10 @@ ATLAS_BASE_URL="http://127.0.0.1:8080/v1"
 # Bearer key for the ATLAS endpoint. On the A100 it lives at
 # ~robindey/.config/atlas/api-key — reference it, do not paste it into git.
 ATLAS_API_KEY="set-me-locally-do-not-commit"
+
+# --- ASI:One / Agentverse (opt-in "Agentverse auto-route" target) ---
+# Secrets — set via `wrangler secret put` in prod; never commit real values.
+# ASI_ONE_API_KEY powers the asi1-graph agentic router (agent chat).
+# AGENTVERSE_API_KEY powers the read-only /api/agents/search directory.
+ASI_ONE_API_KEY="set-me-locally-do-not-commit"
+AGENTVERSE_API_KEY="set-me-locally-do-not-commit"

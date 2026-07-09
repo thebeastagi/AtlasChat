@@ -32,7 +32,18 @@
     // Public display name for the model card.
     "ATLAS_MODEL_LABEL": "OLMo-3-32B-Think (AWQ W4) · ATLAS engine",
     // MCP: comma-separated names enabled from worker/lib/mcpConfig.ts, or empty.
-    "MCP_ENABLED_SERVERS": ""
+    "MCP_ENABLED_SERVERS": "",
+    // --- ASI:One / Agentverse (opt-in "Agentverse auto-route" target) ---
+    // Non-secret config. ASI_ONE_API_KEY + AGENTVERSE_API_KEY are SECRETS set via
+    // `wrangler secret put` and are never committed. The Agentverse target only
+    // appears when ASI_ONE_API_KEY is present; ATLAS stays the private default.
+    "ASI_ONE_BASE_URL": "https://api.asi1.ai/v1",
+    // Agentic router that discovers + calls Agentverse agents over the Chat
+    // Protocol (verified live id — NOT "asi1-agentic", which 404s).
+    "ASI_ONE_MODEL": "asi1-graph",
+    // Conservative per-user DAILY cap on the third-party ASI:One path (cost
+    // guard). Robin decision to raise/lower — see progress notes.
+    "ASI_ONE_DAILY_CAP": "40"
   },
   // D1 — conversation + message store (opt-in server sync; local-first by default).
   "d1_databases": [

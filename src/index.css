@@ -185,3 +185,65 @@ a:hover { text-decoration: underline; }
 @keyframes ss-fade { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 /* subtle pulse on the reasoning header while thinking is live */
 .reasoning[open] summary { transition: color 0.2s; }
+
+/* ---------- target picker + Agentverse ---------- */
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.target-picker { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.target-picker .tp-label { font-family: var(--font-m); font-size: 11px; color: var(--muted-2); }
+.target-picker select {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 5px 8px; font-size: 12px; font-family: var(--font-b);
+  max-width: 260px;
+}
+.target-picker select:hover { border-color: var(--accent-dim); }
+.dir-btn {
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 12px; font-size: 12px; font-family: var(--font-m);
+}
+.dir-btn:hover { background: var(--panel-3); color: var(--text); border-color: var(--accent-dim); }
+@media (max-width: 760px) { .target-picker .tp-label, .topbar-right .badge { display: none; } }
+
+.sovereignty-banner {
+  margin: 0; padding: 9px 20px; font-size: 12.5px; line-height: 1.5;
+  background: color-mix(in srgb, var(--warn, #e0a33e) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--warn, #e0a33e) 40%, var(--line));
+  color: var(--text);
+}
+.sovereignty-banner strong { color: var(--warn, #e0a33e); }
+
+.attribution {
+  font-family: var(--font-m); font-size: 11px; color: var(--accent2); margin-left: 6px;
+}
+
+/* ---------- agent directory drawer ---------- */
+.drawer-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 50;
+  display: flex; justify-content: flex-end;
+}
+.drawer {
+  width: min(440px, 100%); height: 100%; background: var(--bg-alt);
+  border-left: 1px solid var(--line); display: flex; flex-direction: column;
+  padding: 16px; gap: 12px; overflow: hidden;
+}
+.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer-close { background: transparent; border: none; color: var(--muted); font-size: 16px; }
+.drawer-note { font-size: 12px; color: var(--muted-2); margin: 0; line-height: 1.5; }
+.drawer-search { display: flex; gap: 8px; }
+.drawer-search input {
+  flex: 1; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; font-family: var(--font-b);
+}
+.drawer-search button {
+  background: var(--grad); color: #fff; border: none; border-radius: var(--radius-sm);
+  padding: 8px 14px; font-weight: 600; font-size: 13px;
+}
+.drawer-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.agent-row {
+  text-align: left; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;
+}
+.agent-row:hover { border-color: var(--accent-dim); background: var(--panel-2); }
+.agent-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
+.agent-blurb { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.agent-addr { font-family: var(--font-m); font-size: 10.5px; color: var(--muted-2); }
+.drawer-empty { font-size: 12.5px; color: var(--muted-2); padding: 12px 4px; }

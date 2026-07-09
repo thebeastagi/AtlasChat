@@ -1,15 +1,33 @@
-import { useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 
 export function Composer({
   onSend,
   onStop,
   busy,
+  seed,
+  onSeedConsumed,
 }: {
   onSend: (text: string) => void;
   onStop: () => void;
   busy: boolean;
+  seed?: string;
+  onSeedConsumed?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+
+  // When a seed prompt is supplied (e.g. from the agent directory), prefill the
+  // textarea and focus it so the user can complete + send.
+  useEffect(() => {
+    if (seed && ref.current) {
+      const el = ref.current;
+      el.value = seed;
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 200) + "px";
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      onSeedConsumed?.();
+    }
+  }, [seed, onSeedConsumed]);
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();

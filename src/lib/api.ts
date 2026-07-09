@@ -10,17 +10,27 @@ export interface StreamCallbacks {
 // Streams a chat completion from the Worker (/api/chat), which proxies ATLAS.
 // Splits the OLMo-3-Think stream into a reasoning channel (<think>) and the
 // visible answer channel so the UI can render them separately.
+export interface StreamOptions {
+  target?: string; // "atlas" (default) | "agentverse"
+  sessionId?: string; // per-conversation id -> ASI:One x-session-id
+}
+
 export async function streamChat(
   messages: Pick<Message, "role" | "content">[],
   signal: AbortSignal,
   cb: StreamCallbacks,
+  opts: StreamOptions = {},
 ): Promise<void> {
   let res: Response;
   try {
     res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({
+        messages,
+        target: opts.target ?? "atlas",
+        session_id: opts.sessionId,
+      }),
       signal,
     });
   } catch (e) {
@@ -108,12 +118,14 @@ export async function streamChat(
           }
           const delta = json.choices?.[0]?.delta;
           if (!delta) continue;
-          // ATLAS (OLMo-3-Think) streams chain-of-thought LIVE in a dedicated
-          // `reasoning` field (OpenAI/DeepSeek-style), NOT inside <think> tags in
-          // `content`. Wire it straight to the reasoning channel so the panel
-          // fills token-by-token while the model thinks — this is what makes the
-          // long think phase feel alive instead of frozen.
-          const reasoning: string | undefined = delta.reasoning ?? delta.reasoning_content;
+          // Live chain-of-thought is surfaced in a dedicated field so the panel
+          // fills token-by-token while the model works — never a frozen wait:
+          //  - ATLAS (OLMo-3-Think): `delta.reasoning` (OpenAI/DeepSeek-style).
+          //  - Agentverse via ASI:One (`asi1-graph`): the agentic router streams
+          //    its planning trace in `delta.plan` (type == "plan") before the
+          //    final answer arrives in `delta.content`.
+          const reasoning: string | undefined =
+            delta.reasoning ?? delta.reasoning_content ?? delta.plan;
           if (typeof reasoning === "string" && reasoning) cb.onReasoning(reasoning);
           // Visible answer tokens. We still run content through the <think>-tag
           // splitter as a fallback in case a future model path inlines the trace

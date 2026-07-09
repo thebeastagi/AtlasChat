@@ -11,6 +11,12 @@ export interface ChatRequestBody {
   top_p?: number;
   max_tokens?: number;
   stream?: boolean;
+  // Which backend to route to: "atlas" (private OLMo-3-32B default) or
+  // "agentverse" (opt-in ASI:One agentic auto-route). Missing => atlas.
+  target?: string;
+  // Per-conversation session id, forwarded as ASI:One `x-session-id` so a
+  // multi-step agent workflow keeps context across turns of one conversation.
+  session_id?: string;
 }
 
 /**

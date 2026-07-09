@@ -3,13 +3,21 @@ import { Sidebar } from "./components/Sidebar";
 import { Message } from "./components/Message";
 import { Composer } from "./components/Composer";
 import { ModelCard } from "./components/ModelCard";
+import { TargetPicker } from "./components/TargetPicker";
+import { AgentDirectory } from "./components/AgentDirectory";
 import { streamChat, fetchModelCard } from "./lib/api";
 import {
   listConversations,
   saveConversation,
   deleteConversation as delConv,
 } from "./lib/store";
-import { uuid, type Conversation, type Message as Msg, type ModelCard as Card } from "./lib/types";
+import {
+  uuid,
+  type Conversation,
+  type Message as Msg,
+  type ModelCard as Card,
+  type Target,
+} from "./lib/types";
 
 const SUGGESTIONS = [
   "Explain how AWQ 4-bit quantization works.",
@@ -26,15 +34,23 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [card, setCard] = useState<Card | null>(null);
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [target, setTarget] = useState<string>("atlas");
+  const [dirOpen, setDirOpen] = useState(false);
+  const [seed, setSeed] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
+  const activeTarget = targets.find((t) => t.id === target) ?? null;
 
   useEffect(() => {
-    fetchModelCard().then(setCard);
+    fetchModelCard().then((c) => {
+      setCard(c);
+      if (c?.targets?.length) setTargets(c.targets);
+    });
     listConversations().then((list) => {
       setConversations(list);
       if (list.length) setActiveId(list[0].id);
@@ -83,12 +99,20 @@ export default function App() {
       }
 
       const userMsg: Msg = { id: uuid(), role: "user", content: text, created_at: Date.now() };
-      const assistant: Msg = { id: uuid(), role: "assistant", content: "", reasoning: "", created_at: Date.now() };
+      const assistant: Msg = {
+        id: uuid(),
+        role: "assistant",
+        content: "",
+        reasoning: "",
+        target,
+        created_at: Date.now(),
+      };
       const title = conv.messages.length === 0 ? text.slice(0, 48) : conv.title;
 
       conv = {
         ...conv,
         title,
+        target,
         updated_at: Date.now(),
         messages: [...conv.messages, userMsg, assistant],
       };
@@ -120,16 +144,21 @@ export default function App() {
         persist(conv);
       };
 
-      await streamChat(history, ac.signal, {
-        onReasoning: (d) => update({ reasoning: d }),
-        onContent: (d) => update({ content: d }),
-        onError: (m) => setError(m),
-        onDone: () => {},
-      });
+      await streamChat(
+        history,
+        ac.signal,
+        {
+          onReasoning: (d) => update({ reasoning: d }),
+          onContent: (d) => update({ content: d }),
+          onError: (m) => setError(m),
+          onDone: () => {},
+        },
+        { target, sessionId: conv.id },
+      );
 
       setBusy(false);
     },
-    [active, card, persist],
+    [active, card, persist, target],
   );
 
   return (
@@ -144,8 +173,23 @@ export default function App() {
       <div className="main">
         <div className="topbar">
           <ModelCard card={card} />
-          <span className="badge">verifiable · open · local-first</span>
+          <div className="topbar-right">
+            <TargetPicker targets={targets} value={target} onChange={setTarget} />
+            {targets.some((t) => t.id === "agentverse" && t.live) && (
+              <button className="dir-btn" onClick={() => setDirOpen(true)} title="Browse Agentverse agents">
+                🔎 Agents
+              </button>
+            )}
+            <span className="badge">verifiable · open · local-first</span>
+          </div>
         </div>
+
+        {activeTarget && !activeTarget.sovereign && (
+          <div className="sovereignty-banner">
+            ⚠ <strong>{activeTarget.label}</strong> — {activeTarget.note} Your ATLAS chats stay
+            private on The Beast's stack; this mode does not.
+          </div>
+        )}
 
         {active && active.messages.length > 0 ? (
           <div className="thread" ref={threadRef}>
@@ -183,8 +227,21 @@ export default function App() {
           </div>
         )}
 
-        <Composer onSend={send} onStop={stop} busy={busy} />
+        <Composer onSend={send} onStop={stop} busy={busy} seed={seed} onSeedConsumed={() => setSeed("")} />
       </div>
+
+      <AgentDirectory
+        open={dirOpen}
+        onClose={() => setDirOpen(false)}
+        onPick={(a) => {
+          // Switch to the Agentverse auto-route and seed a directed prompt into
+          // the composer; the ASI:One router prefers the named agent when it
+          // fits. The user completes and sends the message themselves.
+          setTarget("agentverse");
+          setDirOpen(false);
+          setSeed(`Using the Agentverse agent "${a.name}" (${a.address}), `);
+        }}
+      />
     </div>
   );
 }
