@@ -91,15 +91,11 @@ export default function App() {
     setBusy(false);
   }, []);
 
-  const send = useCallback(
-    async (text: string) => {
+  // Shared streaming runner: appends a fresh assistant message to `baseConv`
+  // and streams into it. Used by both send() and regenerate().
+  const runAssistant = useCallback(
+    async (baseConv: Conversation, historyForModel: Pick<Msg, "role" | "content">[]) => {
       setError(null);
-      let conv = active ?? newConversation(card?.id ?? "olmo3-32b");
-      if (!active) {
-        setActiveId(conv.id);
-      }
-
-      const userMsg: Msg = { id: uuid(), role: "user", content: text, created_at: Date.now() };
       const assistant: Msg = {
         id: uuid(),
         role: "assistant",
@@ -108,20 +104,13 @@ export default function App() {
         target,
         created_at: Date.now(),
       };
-      const title = conv.messages.length === 0 ? text.slice(0, 48) : conv.title;
-
-      conv = {
-        ...conv,
-        title,
+      let conv: Conversation = {
+        ...baseConv,
         target,
         updated_at: Date.now(),
-        messages: [...conv.messages, userMsg, assistant],
+        messages: [...baseConv.messages, assistant],
       };
       persist(conv);
-
-      const history = conv.messages
-        .filter((m) => m.id !== assistant.id)
-        .map((m) => ({ role: m.role, content: m.content }));
 
       setBusy(true);
       const ac = new AbortController();
@@ -146,7 +135,7 @@ export default function App() {
       };
 
       await streamChat(
-        history,
+        historyForModel,
         ac.signal,
         {
           onReasoning: (d) => update({ reasoning: d }),
@@ -159,7 +148,48 @@ export default function App() {
 
       setBusy(false);
     },
-    [active, card, persist, target],
+    [persist, target],
+  );
+
+  const send = useCallback(
+    async (text: string) => {
+      if (busy) return;
+      let base = active ?? newConversation(card?.id ?? "olmo3-32b");
+      if (!active) setActiveId(base.id);
+
+      const userMsg: Msg = { id: uuid(), role: "user", content: text, created_at: Date.now() };
+      const title = base.messages.length === 0 ? text.slice(0, 48) : base.title;
+      base = {
+        ...base,
+        title,
+        target,
+        updated_at: Date.now(),
+        messages: [...base.messages, userMsg],
+      };
+      const history = base.messages.map((m) => ({ role: m.role, content: m.content }));
+      await runAssistant(base, history);
+    },
+    [active, busy, card, runAssistant, target],
+  );
+
+  // Regenerate: drop the given assistant turn (and anything after it) and
+  // re-run from the preceding conversation. Doubles as retry for a turn that
+  // errored or produced no visible answer.
+  const regenerate = useCallback(
+    async (assistantId: string) => {
+      if (busy || !active) return;
+      const idx = active.messages.findIndex((m) => m.id === assistantId);
+      if (idx < 0) return;
+      const base: Conversation = {
+        ...active,
+        updated_at: Date.now(),
+        messages: active.messages.slice(0, idx),
+      };
+      persist(base);
+      const history = base.messages.map((m) => ({ role: m.role, content: m.content }));
+      await runAssistant(base, history);
+    },
+    [active, busy, persist, runAssistant],
   );
 
   return (
@@ -211,13 +241,18 @@ export default function App() {
         {active && active.messages.length > 0 ? (
           <div className="thread" ref={threadRef}>
             <div className="thread-inner">
-              {active.messages.map((m, i) => (
-                <Message
-                  key={m.id}
-                  msg={m}
-                  streaming={busy && i === active.messages.length - 1 && m.role === "assistant"}
-                />
-              ))}
+              {active.messages.map((m, i) => {
+                const isLast = i === active.messages.length - 1;
+                return (
+                  <Message
+                    key={m.id}
+                    msg={m}
+                    streaming={busy && isLast && m.role === "assistant"}
+                    canRegenerate={!busy && isLast && m.role === "assistant"}
+                    onRegenerate={() => regenerate(m.id)}
+                  />
+                );
+              })}
               {error && <div className="err">⚠ {error}</div>}
             </div>
           </div>

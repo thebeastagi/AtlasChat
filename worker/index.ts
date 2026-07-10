@@ -20,6 +20,13 @@ app.route("/api/conversations", conversations);
 app.route("/api/mcp", mcp);
 app.route("/api/verify", verify);
 
+// Unknown API routes must return a real 404 JSON, not the SPA HTML. Without
+// this, the catch-all below would serve index.html (HTTP 200) for e.g.
+// /api/typo, which breaks clients that branch on res.ok / content-type.
+app.all("/api/*", (c) =>
+  c.json({ error: "not_found", message: `No such API route: ${c.req.path}` }, 404),
+);
+
 // Anything else -> static assets (SPA). ASSETS handles not-found -> index.html.
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
